@@ -2,7 +2,7 @@
 
 Demo em Java 21 e Spring Boot com duas entradas para o mesmo processamento de baixa no PostgreSQL. O cenário Asaas reproduz uma confirmação de R$ 49,90. O cenário Mercado Pago cobre a criação idempotente de uma cobrança Pix de R$ 50 pela Orders API, a confirmação por webhook assinado ou conciliação, a retentativa e a baixa única.
 
-**Evidências no PostgreSQL:** `PAID|1|4990` no cenário Asaas e `PAID|1|5000` no cenário Mercado Pago. Os testes do Mercado Pago usaram um servidor HTTP local que reproduz respostas da Orders API. A execução no sandbox oficial depende das credenciais de teste de uma aplicação do Mercado Pago.
+**Mercado Pago homologado no sandbox oficial em 05/12/2026.** A Orders API criou uma cobrança Pix de teste de R$ 50,00 e confirmou o pagamento por consulta autenticada. Após o rollback da primeira tentativa, a retentativa registrou uma única baixa no PostgreSQL. Três reenvios assinados pelo script local foram reconhecidos como duplicados. A suíte automatizada usa um servidor HTTP local e também verifica concorrência e repetição do POST após uma falha na resposta.
 
 [Relatório de diagnóstico](docs/diagnostico-exemplo.md) · [Evidência Asaas](docs/evidencia-execucao-local.md) · [Mercado Pago: evidência e homologação](docs/mercado-pago-sandbox.md) · [PDF do portfólio](docs/portfolio-webhooks-pix.pdf) · [GitHub Actions](https://github.com/PedroOliveira15/pix-webhook-demo/actions/workflows/verify.yml)
 

@@ -1,8 +1,33 @@
 # Checkout Pix do Mercado Pago
 
-## Evidência de execução
+## Homologação no sandbox oficial
 
-Executado em 05/12/2026 com Java 21, Spring Boot 4.0.10 e PostgreSQL 17.12 via Testcontainers. A aplicação recebeu requisições HTTP reais. Um servidor HTTP local em loopback simulou a Orders API do Mercado Pago. Os dados da cobrança são sintéticos. **A execução com uma aplicação no sandbox oficial está pendente.**
+Executada em **05/12/2026, às 02h39 de Brasília**, com Checkout Transparente via Orders API no ambiente **Teste** do Mercado Pago e PostgreSQL 17.12 local. A cobrança Pix de teste de **R$ 50,00** foi criada com status `action_required`. Uma consulta autenticada à Orders API confirmou a aprovação e enfileirou a baixa.
+
+| Etapa | Resultado observado |
+|---|---|
+| Primeira tentativa de baixa | A falha proposital reverteu a transação. O pedido ficou `PENDING`, com zero baixas, e o evento passou a `RETRY_SCHEDULED`. |
+| Retentativa automática | O evento terminou em duas tentativas. O pedido chegou a `PAID`, com uma baixa. |
+| Criação repetida com o mesmo pedido local | O script recebeu o mesmo ID de order, consultado na Orders API. |
+| Três reenvios assinados localmente | Os três foram classificados como `DUPLICATE`. O pedido permaneceu com uma baixa. |
+
+Trecho do registro da execução, com os identificadores omitidos:
+
+```text
+Order da API consultada: [ID suprimido] | status inicial: action_required | valor solicitado: 5000 centavos
+Origem da confirmação: consulta autenticada à Orders API.
+Após rollback: PENDING | 0 baixas | evento RETRY_SCHEDULED, 1 tentativa.
+Criação repetida: mesmo ID da Orders API.
+Reenvios assinados pelo script: 3 duplicados reconhecidos. Origem dos reenvios: local.
+Resultado: PAID | 1 baixa | 2 tentativas.
+Homologação concluída.
+```
+
+A comprovação do sandbox cobre a criação e a confirmação pela API oficial. Os reenvios foram gerados pelo script com uma chave local, passaram pelo endpoint de webhook e consultaram a order na API oficial. A entrega de webhooks pelo próprio Mercado Pago via HTTPS é uma etapa separada, descrita abaixo.
+
+## Evidência dos testes automatizados
+
+A suíte usa Java 21, Spring Boot 4.0.10 e PostgreSQL 17.12 via Testcontainers. A aplicação recebeu requisições HTTP reais e um servidor em loopback simulou a Orders API para exercitar falhas e concorrência de maneira reproduzível.
 
 | Verificação | Resultado observado |
 |---|---|
