@@ -1,0 +1,19 @@
+name: pix-webhook-demo
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pix_demo
+      POSTGRES_USER: pix_demo
+      POSTGRES_PASSWORD: pix_demo_local
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pix_demo -d pix_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - pix_data:/var/lib/postgresql/data
+volumes:
+  pix_data:

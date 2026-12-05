@@ -1,0 +1,17 @@
+server:
+  address: 127.0.0.1
+  port: ${PIX_DEMO_PORT:8088}
+
+spring:
+  application:
+    name: pix-webhook-demo
+  datasource:
+    url: ${PIX_DB_URL:jdbc:postgresql://127.0.0.1:55432/pix_demo}
+    username: ${PIX_DB_USER:pix_demo}
+    password: ${PIX_DB_PASSWORD:pix_demo_local}
+
+pix:
+  webhook-token: ${PIX_WEBHOOK_TOKEN:pix-webhook-demo-token-local-only-2026}
+  retry-delay: 8s
+  max-attempts: 3
+  poll-interval-ms: 250
