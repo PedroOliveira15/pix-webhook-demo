@@ -1,0 +1,5 @@
+ALTER TABLE purchase_order ADD COLUMN provider VARCHAR(20) NOT NULL DEFAULT 'ASAAS'
+    CHECK (provider IN ('ASAAS', 'MERCADO_PAGO'));
+
+ALTER TABLE webhook_event ADD COLUMN provider VARCHAR(20) NOT NULL DEFAULT 'ASAAS'
+    CHECK (provider IN ('ASAAS', 'MERCADO_PAGO'));

@@ -18,11 +18,16 @@ class PixStore {
     }
 
     boolean receive(String eventId, String paymentId, long receivedCents) {
+        return receive("ASAAS", eventId, paymentId, receivedCents);
+    }
+
+    boolean receive(String provider, String eventId, String paymentId, long receivedCents) {
         return jdbc.sql("""
-                INSERT INTO webhook_event (event_id, payment_id, received_cents)
-                VALUES (:eventId, :paymentId, :cents)
+                INSERT INTO webhook_event (event_id, payment_id, received_cents, provider)
+                VALUES (:eventId, :paymentId, :cents, :provider)
                 ON CONFLICT (event_id) DO NOTHING
                 """)
+                .param("provider", provider)
                 .param("eventId", eventId)
                 .param("paymentId", paymentId)
                 .param("cents", receivedCents)
@@ -31,23 +36,24 @@ class PixStore {
 
     Optional<Event> lockNextEvent() {
         return jdbc.sql("""
-                SELECT event_id, payment_id, received_cents, attempts
+                SELECT event_id, payment_id, received_cents, attempts, provider
                 FROM webhook_event
                 WHERE status IN ('RECEIVED', 'RETRY_SCHEDULED') AND available_at <= CURRENT_TIMESTAMP
                 ORDER BY available_at, event_id
                 LIMIT 1 FOR UPDATE SKIP LOCKED
                 """)
                 .query((row, index) -> new Event(row.getString("event_id"), row.getString("payment_id"),
-                        row.getLong("received_cents"), row.getInt("attempts")))
+                        row.getLong("received_cents"), row.getInt("attempts"), row.getString("provider")))
                 .optional();
     }
 
-    Optional<Order> lockOrderForPayment(String paymentId) {
+    Optional<Order> lockOrderForPayment(Event event) {
         return jdbc.sql("""
                 SELECT order_id, expected_cents, status, fail_first_attempt
-                FROM purchase_order WHERE payment_id = :paymentId FOR UPDATE
+                FROM purchase_order WHERE payment_id = :paymentId AND provider = :provider FOR UPDATE
                 """)
-                .param("paymentId", paymentId)
+                .param("paymentId", event.paymentId())
+                .param("provider", event.provider())
                 .query((row, index) -> new Order(row.getObject("order_id", UUID.class),
                         row.getLong("expected_cents"), row.getString("status"), row.getBoolean("fail_first_attempt")))
                 .optional();
@@ -105,6 +111,42 @@ class PixStore {
         return orderId;
     }
 
+    void reserveMercadoPagoOrder(UUID orderId, long cents, boolean failFirstAttempt) {
+        jdbc.sql("""
+                INSERT INTO purchase_order (order_id, payment_id, expected_cents, fail_first_attempt, provider)
+                VALUES (:orderId, :pendingKey, :cents, :failFirstAttempt, 'MERCADO_PAGO')
+                ON CONFLICT (order_id) DO NOTHING
+                """)
+                .param("orderId", orderId)
+                .param("pendingKey", "mp_pending_" + orderId)
+                .param("cents", cents)
+                .param("failFirstAttempt", failFirstAttempt)
+                .update();
+    }
+
+    Optional<MercadoPagoOrder> mercadoPagoOrder(UUID orderId) {
+        return jdbc.sql("""
+                SELECT payment_id, expected_cents, fail_first_attempt
+                FROM purchase_order WHERE order_id = :orderId AND provider = 'MERCADO_PAGO'
+                """)
+                .param("orderId", orderId)
+                .query((row, index) -> new MercadoPagoOrder(row.getString("payment_id"),
+                        row.getLong("expected_cents"), row.getBoolean("fail_first_attempt")))
+                .optional();
+    }
+
+    boolean bindMercadoPagoOrder(UUID orderId, String paymentKey) {
+        return jdbc.sql("""
+                UPDATE purchase_order SET payment_id = :paymentKey
+                WHERE order_id = :orderId AND provider = 'MERCADO_PAGO'
+                    AND payment_id IN (:pendingKey, :paymentKey)
+                """)
+                .param("orderId", orderId)
+                .param("pendingKey", "mp_pending_" + orderId)
+                .param("paymentKey", paymentKey)
+                .update() == 1;
+    }
+
     Optional<OrderView> orderView(UUID orderId) {
         return jdbc.sql("""
                 SELECT o.order_id, o.payment_id, o.expected_cents, o.status,
@@ -129,7 +171,9 @@ class PixStore {
                 .optional();
     }
 
-    record Event(String id, String paymentId, long receivedCents, int attempts) {}
+    record Event(String id, String paymentId, long receivedCents, int attempts, String provider) {}
+
+    record MercadoPagoOrder(String paymentKey, long expectedCents, boolean failFirstAttempt) {}
 
     record Order(UUID id, long expectedCents, String status, boolean failFirstAttempt) {}
 

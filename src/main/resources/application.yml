@@ -15,3 +15,8 @@ pix:
   retry-delay: 8s
   max-attempts: 3
   poll-interval-ms: 250
+  mercado-pago:
+    enabled: ${MERCADO_PAGO_ENABLED:false}
+    test-access-token: ${MERCADO_PAGO_TEST_ACCESS_TOKEN:}
+    webhook-secret: ${MERCADO_PAGO_WEBHOOK_SECRET:}
+    api-base-url: ${MERCADO_PAGO_API_BASE_URL:https://api.mercadopago.com}

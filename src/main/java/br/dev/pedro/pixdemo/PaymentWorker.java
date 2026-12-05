@@ -53,7 +53,7 @@ class PaymentWorker {
     }
 
     private void process(PixStore.Event event) {
-        var matchingOrder = store.lockOrderForPayment(event.paymentId());
+        var matchingOrder = store.lockOrderForPayment(event);
         if (matchingOrder.isEmpty()) {
             store.complete(event, "REQUIRES_REVIEW", "PAYMENT_WITHOUT_ORDER");
             return;

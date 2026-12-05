@@ -36,7 +36,8 @@ class AsaasWebhookController {
         if (!"PAYMENT_RECEIVED".equals(notification.event())) {
             return new WebhookReceipt("IGNORED");
         }
-        if (payment == null || invalidId(notification.id()) || invalidId(payment.id()) || payment.value() == null) {
+        if (payment == null || invalidId(notification.id()) || notification.id().startsWith("mp:")
+                || invalidId(payment.id()) || payment.value() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incomplete payment notification");
         }
         if (!"PIX".equals(payment.billingType())) {

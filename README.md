@@ -1,10 +1,10 @@
-# Pix confirmado, pedido pendente
+# Pix em Spring Boot: do checkout à baixa única
 
-Demo de diagnóstico de pagamentos em Java 21 e Spring Boot. Um Pix simulado de R$ 49,90 é confirmado, o primeiro processamento falha e o pedido continua pendente. A retentativa e os reenvios são verificados contra uma contagem de baixas persistidas no PostgreSQL.
+Demo em Java 21 e Spring Boot com duas entradas para o mesmo processamento de baixa no PostgreSQL. O cenário Asaas reproduz uma confirmação de R$ 49,90. O cenário Mercado Pago cobre a criação idempotente de uma cobrança Pix de R$ 50 pela Orders API, a confirmação por webhook assinado ou conciliação, a retentativa e a baixa única.
 
-**Resultado verificado no PostgreSQL:** `PENDING` com zero baixas após a falha, `PAID` com uma baixa após a retentativa e uma baixa após os reenvios. O valor final registrado foi de 4.990 centavos.
+**Evidências no PostgreSQL:** `PAID|1|4990` no cenário Asaas e `PAID|1|5000` no cenário Mercado Pago. Os testes do Mercado Pago usaram um servidor HTTP local que reproduz respostas da Orders API. A execução no sandbox oficial depende das credenciais de teste de uma aplicação do Mercado Pago.
 
-[Relatório de diagnóstico](docs/diagnostico-exemplo.md) · [Evidência do terminal e do PostgreSQL](docs/evidencia-execucao-local.md) · [Execuções no GitHub Actions](https://github.com/PedroOliveira15/pix-webhook-demo/actions/workflows/verify.yml)
+[Relatório de diagnóstico](docs/diagnostico-exemplo.md) · [Evidência Asaas](docs/evidencia-execucao-local.md) · [Mercado Pago: evidência e homologação](docs/mercado-pago-sandbox.md) · [PDF do portfólio](docs/portfolio-webhooks-pix.pdf) · [GitHub Actions](https://github.com/PedroOliveira15/pix-webhook-demo/actions/workflows/verify.yml)
 
 ## Rodar no Windows
 
@@ -51,3 +51,13 @@ O GitHub Actions roda os testes e repete a demonstração HTTP com o PostgreSQL 
 3. Uma falha temporária reverte o processamento tentado, conserva o evento e registra a próxima tentativa. Um novo ID de evento para o mesmo pagamento encontra o pedido pago e termina sem gerar outra baixa.
 
 O cenário é local e sintético. Ele simula a confirmação já emitida pelo gateway e registra a baixa dentro da aplicação. [Guia de recebimento de webhooks Asaas](https://docs.asaas.com/docs/receba-eventos-do-asaas-no-seu-endpoint-de-webhook)
+
+## Checkout Pix do Mercado Pago
+
+Para reproduzir o teste de ponta a ponta com o servidor HTTP local, PostgreSQL e uma falha transacional, execute:
+
+```powershell
+mvn -B -ntp "-Dtest=MercadoPagoPixTest" test
+```
+
+O roteiro de [homologação no sandbox oficial](docs/mercado-pago-sandbox.md) mostra como habilitar a integração, usar o Access Token de **Teste** e executar o script de homologação. O mesmo roteiro documenta a diferença entre conciliação pela API, webhooks gerados pelo script e webhooks entregues pelo Mercado Pago.
